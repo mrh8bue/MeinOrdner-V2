@@ -1,0 +1,404 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+// import * as pdfjsLib from "pdfjs-dist";
+
+
+import {
+  Search, Upload, Plus, FileText, StickyNote, Users, ShieldCheck,
+  ChevronLeft, ChevronRight, Home, Car, HeartPulse, ReceiptText,
+  Landmark, FileCheck2, MoreHorizontal, X, Check, UserPlus
+} from "lucide-react";
+
+type Doc = {
+  id: number;
+  title: string;
+  category: string;
+  date: string;
+  meta: string;
+  note?: string;
+  kind?: "document" | "note" | "free";
+  blocks?: { id: number; type: "heading" | "text" | "checklist" | "table"; content: string }[];
+  fileUrl?: string;
+  mimeType?: string;
+};
+
+const initialTabs = [
+  { name: "Wohnen", icon: Home, accent: "#d26b50" },
+  { name: "Versicherungen", icon: ShieldCheck, accent: "#cfaa38" },
+  { name: "Gesundheit", icon: HeartPulse, accent: "#6e9d87" },
+  { name: "Fahrzeuge", icon: Car, accent: "#6687a6" },
+  { name: "Rechnungen", icon: ReceiptText, accent: "#8c72a3" },
+  { name: "Verträge", icon: FileCheck2, accent: "#b77762" },
+  { name: "Steuern", icon: Landmark, accent: "#6d8d78" },
+];
+
+const initialDocs: Doc[] = [];
+
+export default function HomePage() {
+  const [tabs, setTabs] = useState(initialTabs);
+  const [activeTab, setActiveTab] = useState("Versicherungen");
+  const [docs, setDocs] = useState<Doc[]>(initialDocs);
+  const [loaded, setLoaded] = useState(false);
+  const [account, setAccount] = useState<any>(null);
+  const [members, setMembers] = useState<any[]>([]);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteUrl, setInviteUrl] = useState("");
+  const [selectedId, setSelectedId] = useState(0);
+  const [query, setQuery] = useState("");
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [membersOpen, setMembersOpen] = useState(false);
+  const [noteText, setNoteText] = useState("");
+  const [page, setPage] = useState(1);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editTitle, setEditTitle] = useState("");
+  const [editBody, setEditBody] = useState("");
+  const [tabOpen, setTabOpen] = useState(false);
+  const [tabName, setTabName] = useState("");
+  const [tabColor, setTabColor] = useState("#6687a6");
+  const [freeOpen, setFreeOpen] = useState(false);
+  const [freeTitle, setFreeTitle] = useState("Neues Blatt");
+  const [freeBlocks, setFreeBlocks] = useState<{id:number;type:"heading"|"text"|"checklist"|"table";content:string}[]>([{id:1,type:"text",content:""}]);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    fetch("/api/me").then(r=>r.ok?r.json():null).then(setAccount);
+    fetch("/api/members").then(r=>r.ok?r.json():[]).then(setMembers);
+    fetch("/api/documents").then(r=>r.json()).then((saved:Doc[])=>{
+      if(saved.length) {
+        setDocs(saved);
+        setSelectedId(saved[0].id);
+        setActiveTab(saved[0].category);
+      }
+      setLoaded(true);
+    }).catch(()=>setLoaded(true));
+  }, []);
+
+  const visible = useMemo(() => {
+  const search = query.trim().toLowerCase();
+
+  return docs.filter(d =>
+    (search !== "" || d.category === activeTab) &&
+    d.title.toLowerCase().includes(search)
+  );
+}, [docs, activeTab, query]);
+
+  const selected = docs.find(d => d.id === selectedId) || visible[0];
+
+
+  function chooseTab(name: string) {
+    setActiveTab(name);
+    const first = docs.find(d => d.category === name);
+    if (first) setSelectedId(first.id);
+    setPage(1);
+  }
+
+  function addNote() {
+    if (!noteText.trim()) return;
+    const id = Date.now();
+    const d: Doc = {
+      id, title: noteText.split("\n")[0].slice(0, 44) || "Neue Notiz",
+      category: activeTab, date: new Date().toLocaleDateString("de-DE"),
+      meta: "Notizblatt", note: noteText, kind: "note"
+    };
+    setDocs(v => [d, ...v]);
+    setSelectedId(id);
+    setNoteText("");
+    setNoteOpen(false);
+  }
+
+  function openEdit() {
+    if (!selected) return;
+    setEditTitle(selected.title);
+    setEditBody(selected.note || "");
+    setEditOpen(true);
+  }
+
+  function saveEdit() {
+    if (!selected || !editTitle.trim()) return;
+    const updated={...selected,title:editTitle.trim(),note:editBody,kind:selected.kind==="note"?"note":selected.kind};
+    setDocs(v => v.map(d => d.id === selected.id ? updated : d));
+    if(selected.id>0 && selected.id<1000000000000) {
+      fetch(`/api/documents/${selected.id}`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(updated)});
+    }
+    setEditOpen(false);
+  }
+
+  function saveTab() {
+    const clean = tabName.trim();
+    if (!clean) return;
+    const old = activeTab;
+    setTabs(v => v.map(t => t.name === old ? {...t, name: clean, accent: tabColor} : t));
+    setDocs(v => v.map(d => d.category === old ? {...d, category: clean} : d));
+    setActiveTab(clean);
+    setTabOpen(false);
+  }
+
+  function addTab() {
+    const name = `Register ${tabs.length + 1}`;
+    setTabs(v => [...v, {name, icon: FileText, accent:"#8b8f83"}]);
+    setActiveTab(name);
+    setTabName(name);
+    setTabColor("#8b8f83");
+    setTabOpen(true);
+  }
+
+  function moveTab(dir:number) {
+    setTabs(v => {
+      const a=[...v], i=a.findIndex(t=>t.name===activeTab), j=i+dir;
+      if(i<0||j<0||j>=a.length) return v;
+      [a[i],a[j]]=[a[j],a[i]];
+      return a;
+    });
+  }
+
+  function deleteTab() {
+    if (tabs.length <= 1) return;
+    const idx=tabs.findIndex(t=>t.name===activeTab);
+    const next=tabs[idx===0?1:idx-1]?.name;
+    setDocs(v=>v.filter(d=>d.category!==activeTab));
+    setTabs(v=>v.filter(t=>t.name!==activeTab));
+    setActiveTab(next);
+    setTabOpen(false);
+  }
+
+  function addBlock(type:"heading"|"text"|"checklist"|"table") {
+    setFreeBlocks(v=>[...v,{id:Date.now(),type,content:type==="table"?"Spalte 1 | Spalte 2\\nWert A | Wert B":""}]);
+  }
+
+  function saveFreePage() {
+    const id=Date.now();
+    const d:Doc={id,title:freeTitle.trim()||"Neues Blatt",category:activeTab,date:new Date().toLocaleDateString("de-DE"),meta:"Freies Blatt",kind:"free",blocks:freeBlocks};
+    setDocs(v=>[d,...v]); setSelectedId(id); setFreeTitle("Neues Blatt"); setFreeBlocks([{id:1,type:"text",content:""}]); setFreeOpen(false);
+  }
+
+  async function handleFile(file?: File) {
+    if (!file) return;
+    const form=new FormData();
+    form.append("file",file);
+    form.append("category",activeTab);
+    const res=await fetch("/api/documents",{method:"POST",body:form});
+    if(!res.ok){ alert("Upload fehlgeschlagen."); return; }
+    const d:Doc=await res.json();
+    setDocs(v=>[d,...v]);
+    setSelectedId(d.id);
+    setPage(1);
+    setUploadOpen(false);
+  }
+
+  async function deleteSelected() {
+    if(!selected) return;
+    if(!confirm(`„${selected.title}“ wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.`)) return;
+    const isSaved = selected.id>0 && selected.id<1000000000000;
+    if(isSaved) {
+      const res=await fetch(`/api/documents/${selected.id}`,{method:"DELETE"});
+      if(!res.ok){alert("Löschen fehlgeschlagen.");return;}
+    }
+    const remaining=docs.filter(d=>d.id!==selected.id);
+    setDocs(remaining);
+    const next=remaining.find(d=>d.category===activeTab) || remaining[0];
+    if(next){setSelectedId(next.id);setActiveTab(next.category);}
+  }
+
+  return (
+    <main>
+      <header className="topbar">
+        <div className="brand">
+          <div className="brandMark"><span /></div>
+          <div><b>MeinOrdner</b><small>{account?.household?.name || "Mein Haushalt"}</small></div>
+        </div>
+        <div className="search">
+  <Search size={18}/>
+  <input
+    value={query}
+    onChange={e=>setQuery(e.target.value)}
+    placeholder="Dokumente durchsuchen …"
+  />
+  {query.trim() !== "" && (
+    <span className="searchCount">
+      {visible.length} Treffer
+    </span>
+  )}
+  {query !== "" && (
+  <button
+    type="button"
+    className="searchClear"
+    title="Suche leeren"
+    aria-label="Suche leeren"
+    onClick={() => setQuery("")}
+  >
+    ×
+  </button>
+)}
+  <kbd>⌘ K</kbd>
+</div>
+        <div className="topActions">
+          <button className="ghost" onClick={()=>setMembersOpen(true)}><Users size={18}/> 3 Mitglieder</button>
+          <button className="avatar" title="Abmelden" onClick={async()=>{await fetch("/api/auth/logout",{method:"POST"});location.href="/login"}}>{account?.user?.name?.slice(0,2).toUpperCase() || "MO"}</button>
+        </div>
+      </header>
+
+      <section className="workspace">
+        <aside className="leftRail">
+          <button className="primary" onClick={()=>setUploadOpen(true)}><Upload size={17}/> Dokument hochladen</button>
+          <button className="secondary" onClick={()=>setFreeOpen(true)}><Plus size={17}/> Neues Blatt</button>
+          <div className="railLabel rowLabel"><span>IN DIESEM REGISTER</span><button onClick={()=>{const t=tabs.find(x=>x.name===activeTab);setTabName(activeTab);setTabColor(t?.accent||"#6687a6");setTabOpen(true)}}>Register bearbeiten</button></div>
+          <div className="docList">
+            {visible.length === 0 && <div className="empty">Noch keine Dokumente.</div>}
+            {visible.map(d => (
+             
+<button key={d.id} onClick={() => {
+  setSelectedId(d.id);
+  setActiveTab(d.category);
+  setQuery("");
+  setPage(1);
+}} className={"docRow "+(selected?.id===d.id?"active":"")}>
+
+                <span className="docIcon">{d.kind==="note"?<StickyNote size={17}/>:<FileText size={17}/>}</span>
+                <span>
+  <b>{d.title}</b>
+  <small>{d.date} · {d.meta}</small>
+  <small className="docType">
+    {d.kind === "note"
+      ? "Notiz"
+      : d.mimeType?.includes("pdf")
+      ? "PDF"
+      : d.mimeType?.startsWith("image/")
+      ? "Bild"
+      : "Dokument"}
+  </small>
+</span>
+                <MoreHorizontal size={16}/>
+              </button>
+            ))}
+          </div>
+          <div className="secure"><ShieldCheck size={17}/><span><b>Privater Haushalt</b><small>Daten logisch vom Mandanten getrennt</small></span></div>
+        </aside>
+
+        <section className="binderArea">
+          <div className="binder">
+            <div className="binderSpine"><div className="ring r1"/><div className="ring r2"/><div className="ring r3"/></div>
+            <div className="paper">
+              {selected ? <>
+                <div className="paperHead">
+                  <div><span className="eyebrow">{selected.category}</span><h1>{selected.title}</h1><p>{selected.date} · {selected.meta}</p></div>
+                  <div className="paperTools"><button className="editBtn" onClick={openEdit}>Bearbeiten</button><button className="deleteDocBtn" onClick={deleteSelected}>Löschen</button><button className="iconBtn"><MoreHorizontal/></button></div>
+                </div>
+                <div className="documentPreview">
+                  {selected.kind === "note" ? (
+                    <div className="notePage"><StickyNote size={30}/><h2>Notiz</h2><p>{selected.note}</p></div>
+                  ) : selected.kind === "free" ? (
+                    <div className="freePage">
+                      {(selected.blocks || []).map(b => b.type === "heading" ? <h2 key={b.id}>{b.content || "Überschrift"}</h2> :
+                        b.type === "checklist" ? <div key={b.id} className="checkView">{b.content.split("\n").filter(Boolean).map((x,i)=><label key={i}><input type="checkbox"/> {x}</label>)}</div> :
+                        b.type === "table" ? <div key={b.id} className="tableView">{b.content.split("\n").filter(Boolean).map((row,i)=><div key={i}>{row.split("|").map((cell,j)=><span key={j}>{cell}</span>)}</div>)}</div> :
+                        <p key={b.id}>{b.content}</p>)}
+                    </div>
+                  ) : selected.fileUrl ? (
+                    <div className="uploadedPreview">
+                      {selected.mimeType?.includes("pdf") ? (
+                        <iframe title={selected.title} src={`${selected.fileUrl}#page=${page}&view=FitH`} />
+                      ) : selected.mimeType?.startsWith("image/") ? (
+                        <img src={selected.fileUrl} alt={selected.title}/>
+                      ) : (
+                        <div className="unsupported"><FileText size={36}/><b>Für diesen Dateityp ist keine Vorschau verfügbar.</b></div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="fakePdf">
+                      <div className="pdfLogo">DOKUMENT</div>
+                      <h2>{selected.title}</h2>
+                      <div className="line w90"/><div className="line w75"/><div className="line w84"/>
+                      <div className="box"><b>Dokumenteninformationen</b><span>Ablage: {selected.category}</span><span>Datum: {selected.date}</span><span>Status: Demo-Dokument</span></div>
+                      {selected.note && <div className="editableMemo"><b>Eigene Notizen</b><p>{selected.note}</p></div>}
+                      <div className="line w88"/><div className="line w68"/><div className="line w78"/>
+                    </div>
+                  )}
+                </div>
+                <div className="pageFooter">
+                  <button onClick={()=>setPage(Math.max(1,page-1))}><ChevronLeft size={18}/></button>
+                  <span>{selected.fileUrl && selected.mimeType?.includes("pdf") ? `PDF · Seite ${page}` : `Seite ${page} von ${(selected.kind==="note" || selected.kind==="free") ? 1 : 6}`}</span>
+                  <button onClick={()=>setPage(Math.min((selected.kind==="note" || selected.kind==="free")?1:6,page+1))}><ChevronRight size={18}/></button>
+                  <button className="noteAction" onClick={()=>setNoteOpen(true)}><StickyNote size={17}/> Notiz hinzufügen</button>
+                </div>
+              </> : <div className="emptyPage"><FileText size={36}/><h2>Dieses Register ist leer</h2><p>Laden Sie ein Dokument hoch oder erstellen Sie ein neues Blatt.</p></div>}
+            </div>
+            <nav className="tabs">
+              {tabs.map(({name,icon:Icon,accent})=>(
+                <button key={name} onClick={()=>chooseTab(name)} className={activeTab===name?"active":""} style={{"--accent":accent} as React.CSSProperties}>
+                  <Icon size={17}/><span>{name}</span>
+                </button>
+              ))}
+              <button className="addTab" onClick={addTab}><Plus size={17}/><span>Register</span></button>
+            </nav>
+          </div>
+        </section>
+      </section>
+
+      {freeOpen && <Modal title="Freies Blatt gestalten" onClose={()=>setFreeOpen(false)}>
+        <label className="fieldLabel">Titel</label>
+        <input className="textField" value={freeTitle} onChange={e=>setFreeTitle(e.target.value)}/>
+        <div className="blockToolbar">
+          <button onClick={()=>addBlock("heading")}>+ Überschrift</button><button onClick={()=>addBlock("text")}>+ Text</button>
+          <button onClick={()=>addBlock("checklist")}>+ Checkliste</button><button onClick={()=>addBlock("table")}>+ Tabelle</button>
+        </div>
+        <div className="blockEditor">
+          {freeBlocks.map((b,i)=><div className="blockEdit" key={b.id}>
+            <span>{b.type==="heading"?"Überschrift":b.type==="text"?"Text":b.type==="checklist"?"Checkliste":"Tabelle"}</span>
+            <textarea value={b.content} onChange={e=>setFreeBlocks(v=>v.map(x=>x.id===b.id?{...x,content:e.target.value}:x))}
+              placeholder={b.type==="checklist"?"Ein Punkt pro Zeile":b.type==="table"?"Zellen mit | trennen, neue Zeile = Tabellenzeile":"Inhalt eingeben …"}/>
+            <button className="removeBlock" onClick={()=>setFreeBlocks(v=>v.filter(x=>x.id!==b.id))}>Entfernen</button>
+          </div>)}
+        </div>
+        <button className="primary wide" onClick={saveFreePage}><Check size={17}/> Blatt einheften</button>
+      </Modal>}
+
+      {tabOpen && <Modal title="Register bearbeiten" onClose={()=>setTabOpen(false)}>
+        <label className="fieldLabel">Registerbezeichnung</label>
+        <input className="textField" value={tabName} onChange={e=>setTabName(e.target.value)}/>
+        <label className="fieldLabel">Registerfarbe</label>
+        <input className="colorField" type="color" value={tabColor} onChange={e=>setTabColor(e.target.value)}/>
+        <div className="tabActions"><button className="secondary" onClick={()=>moveTab(-1)}>← Nach oben</button><button className="secondary" onClick={()=>moveTab(1)}>Nach unten →</button></div>
+        <button className="primary wide" onClick={saveTab}><Check size={17}/> Register speichern</button>
+        <button className="danger wide" onClick={deleteTab}>Register samt MVP-Inhalt löschen</button>
+      </Modal>}
+
+      {uploadOpen && <Modal title="Dokument einheften" onClose={()=>setUploadOpen(false)}>
+        <div className="drop" onClick={()=>fileRef.current?.click()}>
+          <Upload size={30}/><b>Datei auswählen oder hier ablegen</b>
+          <span>PDF, JPG oder PNG · Ablage in „{activeTab}“</span>
+          <input ref={fileRef} type="file" accept=".pdf,image/*" hidden onChange={e=>handleFile(e.target.files?.[0])}/>
+        </div>
+        <p className="hint">Im Produktivsystem folgt hier optional OCR mit automatischem Vorschlag für Register, Dokumenttyp und Metadaten.</p>
+      </Modal>}
+
+      {noteOpen && <Modal title="Neues Blatt" onClose={()=>setNoteOpen(false)}>
+        <textarea autoFocus value={noteText} onChange={e=>setNoteText(e.target.value)} placeholder="Notiz eingeben …"/>
+        <button className="primary wide" onClick={addNote}><Check size={17}/> In „{activeTab}“ einheften</button>
+      </Modal>}
+
+      {editOpen && selected && <Modal title="Seite bearbeiten" onClose={()=>setEditOpen(false)}>
+        <label className="fieldLabel">Seitentitel</label>
+        <input className="textField" value={editTitle} onChange={e=>setEditTitle(e.target.value)} />
+        <label className="fieldLabel">Notizen / Seiteninhalt</label>
+        <textarea autoFocus value={editBody} onChange={e=>setEditBody(e.target.value)} placeholder="Text, Hinweise oder Notizen zu dieser Seite …"/>
+        <button className="primary wide" onClick={saveEdit}><Check size={17}/> Änderungen speichern</button>
+      </Modal>}
+
+      {membersOpen && <Modal title="Haushalt & Zugriffe" onClose={()=>setMembersOpen(false)}>
+        {members.map(m=><div className="member" key={m.id}><span className="avatar sm">{m.name.slice(0,2).toUpperCase()}</span><span><b>{m.name}</b><small>{m.email}</small></span><span className="badge">{m.role}</span></div>)}
+        {["OWNER","ADMIN"].includes(account?.role) && <div className="inviteBox"><label className="fieldLabel">Person einladen</label><div className="inviteRow"><input className="textField" type="email" value={inviteEmail} onChange={e=>setInviteEmail(e.target.value)} placeholder="name@beispiel.de"/><button className="primary" onClick={async()=>{const r=await fetch("/api/invites",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:inviteEmail,role:"MEMBER"})});const d=await r.json();if(r.ok)setInviteUrl(location.origin+d.inviteUrl)}}>Einladen</button></div>{inviteUrl&&<div className="inviteLink">Einladungslink: <input value={inviteUrl} readOnly/></div>}</div>}
+      </Modal>}
+    </main>
+  );
+}
+
+function Modal({title,onClose,children}:{title:string,onClose:()=>void,children:React.ReactNode}) {
+  return <div className="modalBackdrop" onMouseDown={onClose}>
+    <div className="modal" onMouseDown={e=>e.stopPropagation()}>
+      <div className="modalHead"><h2>{title}</h2><button className="iconBtn" onClick={onClose}><X/></button></div>
+      {children}
+    </div>
+  </div>
+}

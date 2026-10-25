@@ -1,0 +1,93 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           Int               @id @default(autoincrement())
+  name         String
+  email        String            @unique
+  passwordHash String
+  memberships HouseholdMember[]
+  auditLogs    AuditLog[]
+  createdAt    DateTime          @default(now())
+}
+
+model Household {
+  id          Int                  @id @default(autoincrement())
+  name        String
+  members     HouseholdMember[]
+  documents   Document[]
+  invites     Invite[]
+  permissions RegisterPermission[]
+  auditLogs   AuditLog[]
+  createdAt   DateTime             @default(now())
+}
+
+model HouseholdMember {
+  id          Int                  @id @default(autoincrement())
+  role        String               @default("MEMBER")
+  userId      Int
+  householdId Int
+  user        User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  household   Household            @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  permissions RegisterPermission[]
+
+  @@unique([userId, householdId])
+}
+
+model Document {
+  id          Int       @id @default(autoincrement())
+  title       String
+  category    String
+  date        String
+  meta        String
+  note        String?
+  kind        String?
+  mimeType    String?
+  fileName    String?
+  blocks      String?
+  householdId Int
+  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  createdAt   DateTime   @default(now())
+}
+
+model RegisterPermission {
+  id          Int             @id @default(autoincrement())
+  memberId    Int
+  householdId Int
+  category    String
+  canRead     Boolean         @default(true)
+  canWrite    Boolean         @default(false)
+  member      HouseholdMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  household   Household       @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@unique([memberId, category])
+}
+
+model Invite {
+  id          Int       @id @default(autoincrement())
+  email       String
+  role        String    @default("MEMBER")
+  token       String    @unique
+  householdId Int
+  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  createdAt   DateTime  @default(now())
+}
+
+model AuditLog {
+  id          Int       @id @default(autoincrement())
+  action      String
+  detail      String?
+  userId      Int?
+  householdId Int
+  user        User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+}

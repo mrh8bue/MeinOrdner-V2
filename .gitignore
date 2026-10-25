@@ -1,0 +1,17 @@
+node_modules/
+.next/
+.env
+.env.*
+!.env.example
+*.db
+*.db-journal
+storage/*
+!storage/.gitkeep
+*.log
+.DS_Store
+storage-local/
+node_modules/
+public/test.txt
+app/page_stabil_backup.tsx
+app/page_25102026.tsx
+app/globals_25102026.css
