@@ -54,6 +54,7 @@ export default function HomePage() {
   const [editOpen, setEditOpen] = useState(false);
   const [editTitle, setEditTitle] = useState("");
   const [editBody, setEditBody] = useState("");
+  const [editCategory, setEditCategory] = useState("");
   const [tabOpen, setTabOpen] = useState(false);
   const [tabName, setTabName] = useState("");
   const [tabColor, setTabColor] = useState("#6687a6");
@@ -164,18 +165,29 @@ window.addEventListener("focus", checkInactivity);
   function openEdit() {
     if (!selected) return;
     setEditTitle(selected.title);
+    setEditCategory(selected.category);
     setEditBody(selected.note || "");
     setEditOpen(true);
   }
 
-  function saveEdit() {
+  async function saveEdit() {
     if (!selected || !editTitle.trim()) return;
-    const updated={...selected,title:editTitle.trim(),note:editBody,kind:selected.kind==="note"?"note":selected.kind};
-    setDocs(v => v.map(d => d.id === selected.id ? updated : d));
-    if(selected.id>0 && selected.id<1000000000000) {
-      fetch(`/api/documents/${selected.id}`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(updated)});
-    }
-    setEditOpen(false);
+const updated={...selected,title:editTitle.trim(),note:editBody,category:editCategory,kind:selected.kind==="note"?"note":selected.kind};    
+if(selected.id>0 && selected.id<1000000000000) {
+  const res = await fetch(`/api/documents/${selected.id}`, {
+    method: "PATCH",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(updated)
+  });
+
+  if (!res.ok) {
+    alert("Änderung konnte nicht gespeichert werden.");
+    return;
+  }
+}
+
+setDocs(v => v.map(d => d.id === selected.id ? updated : d));
+setEditOpen(false);
   }
 
   function saveTab() {
@@ -442,6 +454,18 @@ window.addEventListener("focus", checkInactivity);
       {editOpen && selected && <Modal title="Seite bearbeiten" onClose={()=>setEditOpen(false)}>
         <label className="fieldLabel">Seitentitel</label>
         <input className="textField" value={editTitle} onChange={e=>setEditTitle(e.target.value)} />
+       <label className="fieldLabel">Register auswählen</label>
+<select
+  className="textField"
+  value={editCategory}
+  onChange={e => setEditCategory(e.target.value)}
+>
+  {tabs.map(t => (
+    <option key={t.name} value={t.name}>
+      {t.name}
+    </option>
+  ))}
+</select>
         <label className="fieldLabel">Notizen / Seiteninhalt</label>
         <textarea autoFocus value={editBody} onChange={e=>setEditBody(e.target.value)} placeholder="Text, Hinweise oder Notizen zu dieser Seite …"/>
         <button className="primary wide" onClick={saveEdit}><Check size={17}/> Änderungen speichern</button>
