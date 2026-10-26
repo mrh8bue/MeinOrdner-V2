@@ -61,6 +61,7 @@ export default function HomePage() {
   const [freeTitle, setFreeTitle] = useState("Neues Blatt");
   const [freeBlocks, setFreeBlocks] = useState<{id:number;type:"heading"|"text"|"checklist"|"table";content:string}[]>([{id:1,type:"text",content:""}]);
   const fileRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     fetch("/api/me").then(r=>r.ok?r.json():null).then(setAccount);
@@ -421,7 +422,15 @@ window.addEventListener("focus", checkInactivity);
           <Upload size={30}/><b>Datei auswählen oder hier ablegen</b>
           <span>PDF, JPG oder PNG · Ablage in „{activeTab}“</span>
           <input ref={fileRef} type="file" accept=".pdf,image/*" hidden onChange={e=>handleFile(e.target.files?.[0])}/>
+          <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={e=>handleFile(e.target.files?.[0])}/>
         </div>
+        <button
+  type="button"
+  className="secondary wide"
+  onClick={() => cameraRef.current?.click()}
+>
+  📷 Foto aufnehmen
+</button>
         <p className="hint">Im Produktivsystem folgt hier optional OCR mit automatischem Vorschlag für Register, Dokumenttyp und Metadaten.</p>
       </Modal>}
 
