@@ -74,7 +74,59 @@ export default function HomePage() {
       setLoaded(true);
     }).catch(()=>setLoaded(true));
   }, []);
+  // Automatische Abmeldung nach 30 Minuten Inaktivität
+  useEffect(() => {
+    const TIMEOUT = 30 * 60 * 1000;
+    let timer: ReturnType<typeof setTimeout>;
+    let lastActivity = Date.now();
+    let isLoggingOut = false;
+   const logout = async () => {
+  if (isLoggingOut) return;
+  isLoggingOut = true;
 
+  await fetch("/api/auth/logout", { method: "POST" });
+  window.location.replace("/login");
+  };
+
+   const resetTimer = () => {
+  if (Date.now() - lastActivity >= TIMEOUT) {
+    void logout();
+    return;
+  }
+
+  lastActivity = Date.now();
+  clearTimeout(timer);
+  timer = setTimeout(logout, TIMEOUT);
+};
+    const checkInactivity = () => {
+     if (Date.now() - lastActivity >= TIMEOUT) {
+    void logout();
+     }
+  };
+    const events = ["mousedown", "keydown", "touchstart", "scroll"];
+const checkWhenVisible = () => {
+  if (document.visibilityState === "visible") {
+    checkInactivity();
+  }
+};
+
+document.addEventListener("visibilitychange", checkWhenVisible);
+window.addEventListener("focus", checkInactivity);
+    events.forEach(event =>
+      window.addEventListener(event, resetTimer)
+    );
+
+    resetTimer();
+
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", checkWhenVisible);
+      window.removeEventListener("focus", checkInactivity);
+      events.forEach(event =>
+        window.removeEventListener(event, resetTimer)
+      );
+    };
+  }, []);
   const visible = useMemo(() => {
   const search = query.trim().toLowerCase();
 
