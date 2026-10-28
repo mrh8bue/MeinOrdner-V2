@@ -47,6 +47,7 @@ model Document {
   date        String
   meta        String
   note        String?
+  ocrText     String?
   kind        String?
   mimeType    String?
   fileName    String?

@@ -17,6 +17,7 @@ type Doc = {
   date: string;
   meta: string;
   note?: string;
+  ocrText?: string | null;
   kind?: "document" | "note" | "free";
   blocks?: { id: number; type: "heading" | "text" | "checklist" | "table"; content: string }[];
   fileUrl?: string;
@@ -134,7 +135,10 @@ window.addEventListener("focus", checkInactivity);
 
   return docs.filter(d =>
     (search !== "" || d.category === activeTab) &&
-    d.title.toLowerCase().includes(search)
+    (
+  d.title.toLowerCase().includes(search) ||
+  (d.ocrText || "").toLowerCase().includes(search)
+)
   );
 }, [docs, activeTab, query]);
 
