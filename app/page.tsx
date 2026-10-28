@@ -176,8 +176,7 @@ window.addEventListener("focus", checkInactivity);
 
   async function saveEdit() {
     if (!selected || !editTitle.trim()) return;
-const updated={...selected,title:editTitle.trim(),note:editBody,category:editCategory,kind:selected.kind==="note"?"note":selected.kind};    
-if(selected.id>0 && selected.id<1000000000000) {
+const updated: Doc = {...selected,title:editTitle.trim(),note:editBody,category:editCategory,kind:selected.kind==="note"?"note":selected.kind};if(selected.id>0 && selected.id<1000000000000) {
   const res = await fetch(`/api/documents/${selected.id}`, {
     method: "PATCH",
     headers: {"Content-Type": "application/json"},
