@@ -17,3 +17,4 @@ app/page_25102026.tsx
 app/globals_25102026.css
 tsconfig.tsbuildinfo
 deu.traineddata
+public/pdf.worker.min.mjs
