@@ -306,7 +306,7 @@ function saveTab() {
   <kbd>⌘ K</kbd>
 </div>
         <div className="topActions">
-          <button className="ghost" onClick={()=>setMembersOpen(true)}><Users size={18}/> Benutzer verwalten</button>
+         <button className="ghost" onClick={()=>setMembersOpen(true)}><Users size={18}/> Benutzer verwalten · {members.length} Mitglieder</button>
           <button className="avatar" title="Abmelden" onClick={async()=>{await fetch("/api/auth/logout",{method:"POST"});location.href="/login"}}>{account?.user?.name?.slice(0,2).toUpperCase() || "MO"}</button>
         </div>
       </header>
