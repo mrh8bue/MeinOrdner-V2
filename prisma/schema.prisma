@@ -12,6 +12,7 @@ model User {
   name         String
   email        String            @unique
   passwordHash String
+  emailVerifiedAt DateTime?
   memberships HouseholdMember[]
   auditLogs    AuditLog[]
   createdAt    DateTime          @default(now())
@@ -91,4 +92,11 @@ model AuditLog {
   user        User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
   household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
   createdAt   DateTime  @default(now())
+}
+model EmailVerificationToken {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
 }

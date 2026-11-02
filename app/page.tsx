@@ -44,6 +44,7 @@ export default function HomePage() {
   const [account, setAccount] = useState<any>(null);
   const [members, setMembers] = useState<any[]>([]);
   const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState("EDITOR");
   const [inviteUrl, setInviteUrl] = useState("");
   const [selectedId, setSelectedId] = useState(0);
   const [query, setQuery] = useState("");
@@ -153,6 +154,7 @@ window.addEventListener("focus", checkInactivity);
   }
 
   function addNote() {
+    if (account?.role === "VIEWER") return;
     if (!noteText.trim()) return;
     const id = Date.now();
     const d: Doc = {
@@ -193,7 +195,8 @@ setDocs(v => v.map(d => d.id === selected.id ? updated : d));
 setEditOpen(false);
   }
 
-  function saveTab() {
+function saveTab() {
+    if (account?.role === "VIEWER") return;
     const clean = tabName.trim();
     if (!clean) return;
     const old = activeTab;
@@ -212,7 +215,8 @@ setEditOpen(false);
     setTabOpen(true);
   }
 
-  function moveTab(dir:number) {
+ function moveTab(dir:number) {
+    if (account?.role === "VIEWER") return;
     setTabs(v => {
       const a=[...v], i=a.findIndex(t=>t.name===activeTab), j=i+dir;
       if(i<0||j<0||j>=a.length) return v;
@@ -309,9 +313,21 @@ setEditOpen(false);
 
       <section className="workspace">
         <aside className="leftRail">
-          <button className="primary" onClick={()=>setUploadOpen(true)}><Upload size={17}/> Dokument hochladen</button>
-          <button className="secondary" onClick={()=>setFreeOpen(true)}><Plus size={17}/> Neues Blatt</button>
-          <div className="railLabel rowLabel"><span>IN DIESEM REGISTER</span><button onClick={()=>{const t=tabs.find(x=>x.name===activeTab);setTabName(activeTab);setTabColor(t?.accent||"#6687a6");setTabOpen(true)}}>Register bearbeiten</button></div>
+          {account?.role !== "VIEWER" && (
+  <button className="primary" onClick={()=>setUploadOpen(true)}>
+    <Upload size={17}/> Dokument hochladen
+  </button>
+)}
+          {account?.role !== "VIEWER" && (
+  <button className="secondary" onClick={()=>setFreeOpen(true)}>
+    <Plus size={17}/> Neues Blatt
+  </button>
+)}
+          <div className="railLabel rowLabel"><span>IN DIESEM REGISTER</span>{account?.role !== "VIEWER" && (
+  <button onClick={()=>{const t=tabs.find(x=>x.name===activeTab);setTabName(activeTab);setTabColor(t?.accent||"#6687a6");setTabOpen(true)}}>
+    Register bearbeiten
+  </button>
+)}</div>
           <div className="docList">
             {visible.length === 0 && <div className="empty">Noch keine Dokumente.</div>}
             {visible.map(d => (
@@ -350,10 +366,24 @@ setEditOpen(false);
             <div className="paper">
               {selected ? <>
                 <div className="paperHead">
-                  <div><span className="eyebrow">{selected.category}</span><h1>{selected.title}</h1><p>{selected.date} · {selected.meta}</p></div>
-                  <div className="paperTools"><button className="editBtn" onClick={openEdit}>Bearbeiten</button><button className="deleteDocBtn" onClick={deleteSelected}>Löschen</button><button className="iconBtn"><MoreHorizontal/></button></div>
-                </div>
-                <div className="documentPreview">
+  <div>
+    <span className="eyebrow">{selected.category}</span>
+    <h1>{selected.title}</h1>
+    <p>{selected.date} · {selected.meta}</p>
+  </div>
+
+  <div className="paperTools">
+    {account?.role !== "VIEWER" && (
+      <>
+        <button className="editBtn" onClick={openEdit}>Bearbeiten</button>
+        <button className="deleteDocBtn" onClick={deleteSelected}>Löschen</button>
+      </>
+    )}
+    <button className="iconBtn"><MoreHorizontal /></button>
+  </div>
+</div>
+
+<div className="documentPreview">
                   {selected.kind === "note" ? (
                     <div className="notePage"><StickyNote size={30}/><h2>Notiz</h2><p>{selected.note}</p></div>
                   ) : selected.kind === "free" ? (
@@ -388,7 +418,11 @@ setEditOpen(false);
                   <button onClick={()=>setPage(Math.max(1,page-1))}><ChevronLeft size={18}/></button>
                   <span>{selected.fileUrl && selected.mimeType?.includes("pdf") ? `PDF · Seite ${page}` : `Seite ${page} von ${(selected.kind==="note" || selected.kind==="free") ? 1 : 6}`}</span>
                   <button onClick={()=>setPage(Math.min((selected.kind==="note" || selected.kind==="free")?1:6,page+1))}><ChevronRight size={18}/></button>
-                  <button className="noteAction" onClick={()=>setNoteOpen(true)}><StickyNote size={17}/> Notiz hinzufügen</button>
+                  {account?.role !== "VIEWER" && (
+  <button className="noteAction" onClick={()=>setNoteOpen(true)}>
+    <StickyNote size={17}/> Notiz hinzufügen
+  </button>
+)}
                 </div>
               </> : <div className="emptyPage"><FileText size={36}/><h2>Dieses Register ist leer</h2><p>Laden Sie ein Dokument hoch oder erstellen Sie ein neues Blatt.</p></div>}
             </div>
@@ -427,7 +461,12 @@ setEditOpen(false);
         <input className="textField" value={tabName} onChange={e=>setTabName(e.target.value)}/>
         <label className="fieldLabel">Registerfarbe</label>
         <input className="colorField" type="color" value={tabColor} onChange={e=>setTabColor(e.target.value)}/>
-        <div className="tabActions"><button className="secondary" onClick={()=>moveTab(-1)}>← Nach oben</button><button className="secondary" onClick={()=>moveTab(1)}>Nach unten →</button></div>
+        {account?.role !== "VIEWER" && (
+  <div className="tabActions">
+    <button className="secondary" onClick={()=>moveTab(-1)}>← Nach oben</button>
+    <button className="secondary" onClick={()=>moveTab(1)}>Nach unten →</button>
+  </div>
+)}
         <button className="primary wide" onClick={saveTab}><Check size={17}/> Register speichern</button>
         <button className="danger wide" onClick={deleteTab}>Register samt MVP-Inhalt löschen</button>
       </Modal>}
@@ -476,7 +515,17 @@ setEditOpen(false);
 
       {membersOpen && <Modal title="Haushalt & Zugriffe" onClose={()=>setMembersOpen(false)}>
         {members.map(m=><div className="member" key={m.id}><span className="avatar sm">{m.name.slice(0,2).toUpperCase()}</span><span><b>{m.name}</b><small>{m.email}</small></span><span className="badge">{m.role}</span></div>)}
-        {["OWNER","ADMIN"].includes(account?.role) && <div className="inviteBox"><label className="fieldLabel">Person einladen</label><div className="inviteRow"><input className="textField" type="email" value={inviteEmail} onChange={e=>setInviteEmail(e.target.value)} placeholder="name@beispiel.de"/><button className="primary" onClick={async()=>{const r=await fetch("/api/invites",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:inviteEmail,role:"MEMBER"})});const d=await r.json();if(r.ok)setInviteUrl(location.origin+d.inviteUrl)}}>Einladen</button></div>{inviteUrl&&<div className="inviteLink">Einladungslink: <input value={inviteUrl} readOnly/></div>}</div>}
+        {["OWNER","ADMIN"].includes(account?.role) && <div className="inviteBox"><label className="fieldLabel">Person einladen</label><div className="inviteRow" style={{flexDirection:"column",alignItems:"stretch"}}>
+  <select
+    className="textField"
+    value={inviteRole}
+    onChange={e => setInviteRole(e.target.value)}
+    aria-label="Berechtigung"
+  >
+    <option value="EDITOR">Schreibend</option>
+    <option value="VIEWER">Lesend</option>
+  </select>
+  <input className="textField" type="email" value={inviteEmail} onChange={e=>setInviteEmail(e.target.value)} placeholder="name@beispiel.de"/><button className="primary" onClick={async()=>{const r=await fetch("/api/invites",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:inviteEmail,role:inviteRole})});const d=await r.json();if(r.ok)setInviteUrl(location.origin+d.inviteUrl)}}>Einladen</button></div>{inviteUrl&&<div className="inviteLink">Einladungslink: <input value={inviteUrl} readOnly/></div>}</div>}
       </Modal>}
     </main>
   );
