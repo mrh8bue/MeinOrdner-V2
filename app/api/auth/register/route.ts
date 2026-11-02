@@ -13,7 +13,7 @@ const verificationTokenHash = createHash("sha256")
   },
 });
 const verificationLink =
-  `http://localhost:3000/verify-email?token=${verificationToken}`;
+  `${new URL(req.url).origin}/verify-email?token=${verificationToken}`;
   await sendVerificationEmail(u.email, verificationLink);
   return NextResponse.json({
   ok: true,
