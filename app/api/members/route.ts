@@ -12,3 +12,42 @@ export async function PATCH(req:Request){const c=await context();if(!c||!["OWNER
     data: { role: b.role }
   });
 }if(b.category)await prisma.registerPermission.upsert({where:{memberId_category:{memberId:target.id,category:b.category}},create:{memberId:target.id,householdId:c.householdId,category:b.category,canRead:!!b.canRead,canWrite:!!b.canWrite},update:{canRead:!!b.canRead,canWrite:!!b.canWrite}});return NextResponse.json({ok:true})}
+export async function DELETE(req: Request) {
+  const c = await context();
+
+  if (!c || c.member.role !== "OWNER") {
+    return NextResponse.json(
+      { error: "Keine Berechtigung." },
+      { status: 403 }
+    );
+  }
+
+  const b = await req.json();
+
+  if (!Number.isInteger(b.memberId)) {
+    return NextResponse.json(
+      { error: "Ungültiges Mitglied." },
+      { status: 400 }
+    );
+  }
+
+  const target = await prisma.householdMember.findFirst({
+    where: {
+      id: b.memberId,
+      householdId: c.householdId
+    }
+  });
+
+  if (!target || target.role === "OWNER" || target.id === c.member.id) {
+    return NextResponse.json(
+      { error: "Dieses Mitglied kann nicht entfernt werden." },
+      { status: 403 }
+    );
+  }
+
+  await prisma.householdMember.delete({
+    where: { id: target.id }
+  });
+
+  return NextResponse.json({ ok: true });
+}

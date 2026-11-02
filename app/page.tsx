@@ -542,8 +542,31 @@ function saveTab() {
         <option value="VIEWER">Lesend</option>
         <option value="EDITOR">Schreibend</option>
       </select>
-    ) : (
+        ) : (
       <span className="badge">{m.role}</span>
+    )}
+
+    {account?.role === "OWNER" && m.role !== "OWNER" && (
+      <button
+        className="danger"
+        onClick={async () => {
+          if (!window.confirm(`Zugang für ${m.name} wirklich entziehen?`)) return;
+
+          const res = await fetch("/api/members", {
+            method: "DELETE",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({memberId: m.id})
+          });
+
+          if (res.ok) {
+            setMembers(old => old.filter(x => x.id !== m.id));
+          } else {
+            alert("Der Zugang konnte nicht entzogen werden.");
+          }
+        }}
+      >
+        Zugang entziehen
+      </button>
     )}
   </div>
 ))}
