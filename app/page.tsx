@@ -193,6 +193,7 @@ const updated: Doc = {...selected,title:editTitle.trim(),note:editBody,category:
 
 setDocs(v => v.map(d => d.id === selected.id ? updated : d));
 setEditOpen(false);
+alert("✓ Dokument erfolgreich gespeichert!");
   }
 
 function saveTab() {
