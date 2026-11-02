@@ -514,7 +514,39 @@ function saveTab() {
       </Modal>}
 
       {membersOpen && <Modal title="Haushalt & Zugriffe" onClose={()=>setMembersOpen(false)}>
-        {members.map(m=><div className="member" key={m.id}><span className="avatar sm">{m.name.slice(0,2).toUpperCase()}</span><span><b>{m.name}</b><small>{m.email}</small></span><span className="badge">{m.role}</span></div>)}
+        {members.map(m => (
+  <div className="member" key={m.id}>
+    <span className="avatar sm">{m.name.slice(0,2).toUpperCase()}</span>
+    <span><b>{m.name}</b><small>{m.email}</small></span>
+
+    {["OWNER", "ADMIN"].includes(account?.role) &&
+     ["EDITOR", "VIEWER"].includes(m.role) ? (
+      <select
+        className="textField"
+        aria-label={`Berechtigung für ${m.name}`}
+        value={m.role}
+        onChange={async e => {
+          const role = e.target.value;
+          const res = await fetch("/api/members", {
+            method: "PATCH",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({memberId: m.id, role})
+          });
+          if (res.ok) {
+            setMembers(old => old.map(x => x.id === m.id ? {...x, role} : x));
+          } else {
+            alert("Berechtigung konnte nicht geändert werden.");
+          }
+        }}
+      >
+        <option value="VIEWER">Lesend</option>
+        <option value="EDITOR">Schreibend</option>
+      </select>
+    ) : (
+      <span className="badge">{m.role}</span>
+    )}
+  </div>
+))}
         {["OWNER","ADMIN"].includes(account?.role) && <div className="inviteBox"><label className="fieldLabel">Person einladen</label><div className="inviteRow" style={{flexDirection:"column",alignItems:"stretch"}}>
   <select
     className="textField"
