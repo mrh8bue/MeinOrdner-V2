@@ -178,7 +178,7 @@ window.addEventListener("focus", checkInactivity);
 
   async function saveEdit() {
     if (!selected || !editTitle.trim()) return;
-const updated: Doc = {...selected,title:editTitle.trim(),note:editBody,category:editCategory,kind:selected.kind==="note"?"note":selected.kind};if(selected.id>0 && selected.id<1000000000000) {
+const updated: Doc = {...selected,title:editTitle.trim(),note:editBody,kind:selected.kind};
   const res = await fetch(`/api/documents/${selected.id}`, {
     method: "PATCH",
     headers: {"Content-Type": "application/json"},
@@ -189,7 +189,7 @@ const updated: Doc = {...selected,title:editTitle.trim(),note:editBody,category:
     alert("Änderung konnte nicht gespeichert werden.");
     return;
   }
-}
+
 
 setDocs(v => v.map(d => d.id === selected.id ? updated : d));
 setEditOpen(false);

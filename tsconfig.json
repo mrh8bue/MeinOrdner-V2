@@ -36,6 +36,8 @@
     ".next/types/**/*.ts"
   ],
   "exclude": [
-    "node_modules"
-  ]
+  "node_modules",
+  "app/page_25102026.tsx",
+  "app/page_stabil_backup.tsx"
+]
 }

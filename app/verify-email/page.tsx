@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
-export default function VerifyEmailPage() {
+function VerifyEmailContent() {
   const searchParams = useSearchParams();
   const token = searchParams.get("token");
   const [message, setMessage] = useState("E-Mail-Adresse wird bestätigt ...");
@@ -43,5 +43,12 @@ export default function VerifyEmailPage() {
       <p>{message}</p>
       <a href="/">Zum Haushaltsordner</a>
     </main>
+  );
+}
+export default function VerifyEmailPage() {
+  return (
+    <Suspense fallback={<p>E-Mail-Adresse wird bestätigt ...</p>}>
+      <VerifyEmailContent />
+    </Suspense>
   );
 }
