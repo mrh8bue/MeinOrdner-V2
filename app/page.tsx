@@ -549,6 +549,7 @@ function saveTab() {
     {account?.role === "OWNER" && m.role !== "OWNER" && (
       <button
         className="danger"
+  style={{ width: "max-content", minWidth: "max-content", whiteSpace: "nowrap", padding: "8px 14px", boxSizing: "border-box" }}
         onClick={async () => {
           if (!window.confirm(`Zugang für ${m.name} wirklich entziehen?`)) return;
 
