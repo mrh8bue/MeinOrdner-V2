@@ -13,7 +13,7 @@ const verificationTokenHash = createHash("sha256")
   },
 });
 const verificationLink =
-  `${new URL(req.url).origin}/verify-email?token=${verificationToken}`;
+ `https://leitzordner-production.up.railway.app/verify-email?token=${verificationToken}`;
   await sendVerificationEmail(u.email, verificationLink);
   return NextResponse.json({
   ok: true,
