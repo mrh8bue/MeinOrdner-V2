@@ -56,8 +56,8 @@ export async function POST(req: Request) {
       },
     });
 
-    const verificationLink =
-      `${new URL(req.url).origin}/verify-email?token=${token}`;
+   const verificationLink =
+  `https://leitzordner-production.up.railway.app/verify-email?token=${verificationToken}`;
 
     await sendVerificationEmail(user.email, verificationLink);
 
