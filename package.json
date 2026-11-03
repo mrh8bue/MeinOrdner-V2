@@ -1,5 +1,8 @@
 {
   "name": "meinordner-mvp",
+  "engines": {
+  "node": ">=22 <25"
+},
   "private": true,
   "version": "0.1.0",
   "scripts": {
