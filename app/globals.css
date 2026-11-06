@@ -920,3 +920,27 @@ button,input,textarea{font:inherit}button{cursor:pointer}.topbar{height:76px;bac
   font-size: 12px;
   font-weight: 500;
 }
+/* Breitere Register auf großen Bildschirmen */
+@media (min-width: 901px) {
+  .tabs {
+    width: 165px;
+  }
+}
+/* Bessere Lesbarkeit der Dokumentliste */
+.leftRail .docRow b {
+  font-size: 15px;
+}
+
+.leftRail .docRow small {
+  font-size: 13px;
+}
+/* Schaltfläche "Register bearbeiten" besser lesbar */
+.rowLabel button {
+  font-size: 14px;
+}
+/* Überschriften in der linken Seitenleiste besser lesbar */
+.leftRail .railLabel {
+  font-size: 13px;
+  color: #555b53;
+  font-weight: 700;
+}

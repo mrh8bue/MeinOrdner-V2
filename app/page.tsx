@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Search, Upload, Plus, FileText, StickyNote, Users, ShieldCheck,
   ChevronLeft, ChevronRight, Home, Car, HeartPulse, ReceiptText,
-  Landmark, FileCheck2, MoreHorizontal, X, Check, UserPlus
+  Landmark, Pencil,  FileCheck2, MoreHorizontal, X, Check, UserPlus
 } from "lucide-react";
 
 type Doc = {
@@ -324,9 +324,9 @@ function saveTab() {
     <Plus size={17}/> Neues Blatt
   </button>
 )}
-          <div className="railLabel rowLabel"><span>IN DIESEM REGISTER</span>{account?.role !== "VIEWER" && (
+          <div className="railLabel rowLabel"><span>IN DIESEM REGISTER:</span>{account?.role !== "VIEWER" && (
   <button onClick={()=>{const t=tabs.find(x=>x.name===activeTab);setTabName(activeTab);setTabColor(t?.accent||"#6687a6");setTabOpen(true)}}>
-    Register bearbeiten
+    <Pencil size={14} />Register bearbeiten
   </button>
 )}</div>
           <div className="docList">
