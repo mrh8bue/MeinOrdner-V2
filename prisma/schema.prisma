@@ -49,6 +49,7 @@ model Document {
   meta        String
   note        String?
   ocrText     String?
+  ocrPositions Json?
   kind        String?
   mimeType    String?
   fileName    String?

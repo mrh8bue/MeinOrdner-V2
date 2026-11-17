@@ -1,4 +1,4 @@
-import { recognize } from "tesseract.js";
+import { recognize, createWorker } from "tesseract.js";
 import { createCanvas } from "@napi-rs/canvas";
 import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
 pdfjsLib.GlobalWorkerOptions.workerSrc = path.join(
@@ -7,7 +7,8 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = path.join(
 );
 import {NextResponse} from "next/server";import {prisma} from "@/lib/prisma";import {context,canAccess,audit} from "@/lib/authorize";import {mkdir,writeFile} from "fs/promises";import path from "path";export const runtime="nodejs";
 export async function GET(){const c=await context();if(!c)return NextResponse.json({error:"unauthorized"},{status:401});let ds=await prisma.document.findMany({where:{householdId:c.householdId},orderBy:{createdAt:"desc"}});if(!["OWNER","ADMIN","EDITOR","VIEWER"].includes(c.member.role)){const ps=await prisma.registerPermission.findMany({where:{memberId:c.member.id,canRead:true}});const allowed=new Set(ps.map(p=>p.category));ds=ds.filter(d=>allowed.has(d.category))}return NextResponse.json(ds.map(d=>({...d,blocks:d.blocks?JSON.parse(d.blocks):undefined,fileUrl:d.fileName?`/api/files/${d.id}`:undefined})))}
-export async function POST(req:Request){const c=await context();if(!c)return NextResponse.json({error:"unauthorized"},{status:401});const f=await req.formData(),file=f.get("file") as File|null,category=String(f.get("category")||"Sonstiges");if(!file)return NextResponse.json({error:"Datei fehlt"},{status:400});if(!await canAccess(category,true))return NextResponse.json({error:"Keine Schreibberechtigung für dieses Register."},{status:403});const dir=path.join(process.env.DOCUMENT_STORAGE_DIR||path.join(process.cwd(),"storage"),String(c.householdId));await mkdir(dir,{recursive:true});const fn=`${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,"_")}`;await writeFile(path.join(dir,fn),Buffer.from(await file.arrayBuffer()));
+export async function POST(req:Request){const c=await context();if(!c)return NextResponse.json({error:"unauthorized"},{status:401});const f=await req.formData(),file=f.get("file") as File|null,category=String(f.get("category")||"Sonstiges");if(!file)return NextResponse.json({error:"Datei fehlt"},{status:400});if(!await canAccess(category,true))return NextResponse.json({error:"Keine Schreibberechtigung für dieses Register."},{status:403});const dir=path.join(process.env.DOCUMENT_STORAGE_DIR||path.join(process.cwd(),"storage"),String(c.householdId));await mkdir(dir,{recursive:true});const fn=`${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,"_")}`;const fileBuffer = Buffer.from(await file.arrayBuffer());
+await writeFile(path.join(dir, fn), fileBuffer);
 let ocrText = "";
 
 if (file.type === "image/jpeg" || file.type === "image/png") {
@@ -24,7 +25,7 @@ if (file.type === "image/jpeg" || file.type === "image/png") {
   }
   if (file.type === "application/pdf") {
     try {
-const pdfData = new Uint8Array(await file.arrayBuffer());
+const pdfData = new Uint8Array(fileBuffer);
 const pdf = await pdfjsLib.getDocument({ data: pdfData, useSystemFonts: true }).promise;
 for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
   const page = await pdf.getPage(pageNumber);
@@ -46,8 +47,9 @@ const result = await recognize(
       "node_modules/tesseract.js/src/worker-script/node/index.js"
     ),
   }
-);
+); 
 ocrText += result.data.text + "\n";
+console.log("OCR-Positionsdaten vorhanden:", Boolean(result.data.tsv));
 }
 
   } catch (error) {

@@ -486,7 +486,7 @@ function saveTab() {
 >
   📷 Foto aufnehmen
 </button>
-        <p className="hint">Im Produktivsystem folgt hier optional OCR mit automatischem Vorschlag für Register, Dokumenttyp und Metadaten.</p>
+        <p className="hint">Im Produktivsystem folgt hier OCR mit automatischem Vorschlag für Register, Dokumenttyp und Metadaten.</p>
       </Modal>}
 
       {noteOpen && <Modal title="Neues Blatt" onClose={()=>setNoteOpen(false)}>
