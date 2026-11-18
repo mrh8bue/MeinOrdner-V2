@@ -10,6 +10,7 @@ export async function GET(){const c=await context();if(!c)return NextResponse.js
 export async function POST(req:Request){const c=await context();if(!c)return NextResponse.json({error:"unauthorized"},{status:401});const f=await req.formData(),file=f.get("file") as File|null,category=String(f.get("category")||"Sonstiges");if(!file)return NextResponse.json({error:"Datei fehlt"},{status:400});if(!await canAccess(category,true))return NextResponse.json({error:"Keine Schreibberechtigung für dieses Register."},{status:403});const dir=path.join(process.env.DOCUMENT_STORAGE_DIR||path.join(process.cwd(),"storage"),String(c.householdId));await mkdir(dir,{recursive:true});const fn=`${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,"_")}`;const fileBuffer = Buffer.from(await file.arrayBuffer());
 await writeFile(path.join(dir, fn), fileBuffer);
 let ocrText = "";
+let ocrPositions: string[] = [];
 
 if (file.type === "image/jpeg" || file.type === "image/png") {
   try {
@@ -18,7 +19,7 @@ if (file.type === "image/jpeg" || file.type === "image/png") {
   "deu",
   { workerPath: path.join(process.cwd(), "node_modules/tesseract.js/src/worker-script/node/index.js") }
 );
-    ocrText = result.data.text;
+    if (result.data.tsv) ocrPositions.push(result.data.tsv);
   } catch (error) {
     console.error("OCR-Fehler:", error);
   }
@@ -38,17 +39,22 @@ for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
   viewport,
 }).promise;
 const imageBuffer = canvas.toBuffer("image/png");
-const result = await recognize(
+const worker = await createWorker("deu", 1, {
+  workerPath: path.join(
+    process.cwd(),
+    "node_modules/tesseract.js/src/worker-script/node/index.js"
+  ),
+});
+
+const result = await worker.recognize(
   imageBuffer,
-  "deu",
-  {
-    workerPath: path.join(
-      process.cwd(),
-      "node_modules/tesseract.js/src/worker-script/node/index.js"
-    ),
-  }
-); 
+  {},
+  { text: true, tsv: true }
+);
+
+await worker.terminate();
 ocrText += result.data.text + "\n";
+if (result.data.tsv) ocrPositions.push(result.data.tsv);
 console.log("OCR-Positionsdaten vorhanden:", Boolean(result.data.tsv));
 }
 
@@ -56,4 +62,4 @@ console.log("OCR-Positionsdaten vorhanden:", Boolean(result.data.tsv));
    console.error("PDF-OCR-Fehler:", error instanceof Error ? error.stack : error);
   }
     }
-const d=await prisma.document.create({data:{title:file.name.replace(/\.[^/.]+$/,""),category,date:new Date().toLocaleDateString("de-DE"),meta:`${file.type.includes("pdf")?"PDF":file.type.startsWith("image/")?"Bild":"Upload"} · ${(file.size/1024/1024).toFixed(1)} MB`,mimeType:file.type,fileName:fn,householdId:c.householdId,ocrText}});await audit("DOCUMENT_UPLOADED",d.title);return NextResponse.json({...d,fileUrl:`/api/files/${d.id}`})}
+const d=await prisma.document.create({data:{title:file.name.replace(/\.[^/.]+$/,""),category,date:new Date().toLocaleDateString("de-DE"),meta:`${file.type.includes("pdf")?"PDF":file.type.startsWith("image/")?"Bild":"Upload"} · ${(file.size/1024/1024).toFixed(1)} MB`,mimeType:file.type,fileName:fn,householdId:c.householdId,ocrText,ocrPositions}});await audit("DOCUMENT_UPLOADED",d.title);return NextResponse.json({...d,fileUrl:`/api/files/${d.id}`})}

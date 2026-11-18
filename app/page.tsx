@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-// import * as pdfjsLib from "pdfjs-dist";
+  import { useEffect, useMemo, useRef, useState } from "react";
+import * as pdfjsLib from "pdfjs-dist";
+pdfjsLib.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
 
 
 import {
@@ -18,6 +19,7 @@ type Doc = {
   meta: string;
   note?: string;
   ocrText?: string | null;
+  ocrPositions?: string[] | null;
   kind?: "document" | "note" | "free";
   blocks?: { id: number; type: "heading" | "text" | "checklist" | "table"; content: string }[];
   fileUrl?: string;
@@ -53,6 +55,7 @@ export default function HomePage() {
   const [membersOpen, setMembersOpen] = useState(false);
   const [noteText, setNoteText] = useState("");
   const [page, setPage] = useState(1);
+  const pdfCanvasRef = useRef<HTMLCanvasElement>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [editTitle, setEditTitle] = useState("");
   const [editBody, setEditBody] = useState("");
@@ -144,6 +147,64 @@ window.addEventListener("focus", checkInactivity);
 }, [docs, activeTab, query]);
 
   const selected = docs.find(d => d.id === selectedId) || visible[0];
+useEffect(() => {
+  if (!selected?.fileUrl || !selected.mimeType?.includes("pdf")) return;
+
+  console.log("PDF.js vorbereitet für:", selected.fileUrl);
+  console.log("PDF-Zeichenfläche vorhanden:", Boolean(pdfCanvasRef.current));
+  const canvas = pdfCanvasRef.current;
+  if (!canvas) return;
+
+const loadingTask = pdfjsLib.getDocument({ url: selected.fileUrl });
+
+loadingTask.promise
+  .then(async pdf => {
+  console.log("PDF.js: Seitenanzahl:", pdf.numPages);
+
+  const pdfPage = await pdf.getPage(page);
+  const viewport = pdfPage.getViewport({ scale: 1.5 });
+  canvas.width = Math.ceil(viewport.width);
+canvas.height = Math.ceil(viewport.height);
+const context = canvas.getContext("2d");
+if (!context) return;
+await pdfPage.render({
+  canvas,
+  canvasContext: context,
+  viewport,
+}).promise;
+console.log("OCR-Positionen:", selected.ocrPositions);
+console.log("OCR-Daten aktuelle Seite:", selected.ocrPositions?.[page - 1]?.slice(0, 200));
+const ocrRows = (selected.ocrPositions?.[page - 1] || "").split("\n");
+console.log("Anzahl OCR-Zeilen:", ocrRows.length);
+const ocrWords = ocrRows.filter(row => row.split("\t")[0] === "5");
+console.log("Anzahl erkannter Wörter:", ocrWords.length);
+console.log("Erstes erkanntes Wort:", ocrWords[0]?.split("\t")[11]);
+console.log("Aktueller Suchbegriff:", query);
+const matchingWords = ocrWords.filter(row => row.split("\t")[11]?.toLowerCase() === query.trim().toLowerCase());
+console.log("Anzahl passender Suchwörter:", matchingWords.length);
+context.fillStyle = "rgba(255, 235, 0, 0.35)";
+const scaleX = canvas.width / 1224;
+const scaleY = canvas.height / 1584;
+matchingWords.forEach(row => {
+    const  columns = row.split("\t");
+    const left = Number(columns[6]);
+    const top = Number(columns[7]);
+    const width = Number(columns[8]);
+    const height = Number(columns[9]);
+    console.log("Wortposition:", left, top, width, height);
+    context.fillRect(left * scaleX, top * scaleY, width * scaleX, height * scaleY);
+});
+
+  console.log("PDF-Seite vorbereitet:", viewport.width, viewport.height);
+})
+  .catch(error => {
+    console.error("PDF.js-Ladefehler:", error);
+  });
+
+return () => {
+  void loadingTask.destroy();
+};
+}, [selected?.fileUrl, selected?.mimeType, page, query]);
 
 
   function chooseTab(name: string) {
@@ -397,7 +458,10 @@ function saveTab() {
                   ) : selected.fileUrl ? (
                     <div className="uploadedPreview">
                       {selected.mimeType?.includes("pdf") ? (
-                        <iframe title={selected.title} src={`${selected.fileUrl}#page=${page}&view=FitH`} />
+<>
+
+  <canvas ref={pdfCanvasRef} style={{ display: "block", maxWidth: "100%" }} />
+</>
                       ) : selected.mimeType?.startsWith("image/") ? (
                         <img src={selected.fileUrl} alt={selected.title}/>
                       ) : (
