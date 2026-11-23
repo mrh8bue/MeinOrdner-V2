@@ -20,6 +20,7 @@ export async function POST(req: Request) {
     const verification = await prisma.emailVerificationToken.findUnique({
       where: { tokenHash },
     });
+    console.log("Bestätigungstoken gefunden:", !!verification);
 
     if (!verification || verification.expiresAt <= new Date()) {
       return NextResponse.json(

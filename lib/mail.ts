@@ -9,10 +9,10 @@ export async function sendVerificationEmail(
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      from: "Leitzordner <noreply@steinbeis-industrial-it.com>",
+      from: "Haushaltsordner <noreply@steinbeis-industrial-it.com>",
       to: [recipient],
       subject: "Leitzordner – E-Mail-Adresse bestätigen",
-      text: `Willkommen beim Leitzordner!
+      text: `Willkommen beim Haushaltsordner!
 
 Bitte bestätige deine E-Mail-Adresse über diesen Link:
 

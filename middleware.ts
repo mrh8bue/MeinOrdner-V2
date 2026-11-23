@@ -10,7 +10,7 @@ export function middleware(r: NextRequest) {
     p.startsWith("/_next") ||
     p.startsWith("/invite") ||
     p === "/verify-email" ||
-    p === "/WALHALLA_LOGO_web.svg"
+    p === "/logo_2026_neu.png"
   ) {
     return NextResponse.next();
   }

@@ -175,16 +175,35 @@ await pdfPage.render({
 console.log("OCR-Positionen:", selected.ocrPositions);
 console.log("OCR-Daten aktuelle Seite:", selected.ocrPositions?.[page - 1]?.slice(0, 200));
 const ocrRows = (selected.ocrPositions?.[page - 1] || "").split("\n");
+console.log("OCR-Seitengröße:", ocrRows[0]?.split("\t").slice(6, 10));
 console.log("Anzahl OCR-Zeilen:", ocrRows.length);
 const ocrWords = ocrRows.filter(row => row.split("\t")[0] === "5");
 console.log("Anzahl erkannter Wörter:", ocrWords.length);
 console.log("Erstes erkanntes Wort:", ocrWords[0]?.split("\t")[11]);
 console.log("Aktueller Suchbegriff:", query);
-const matchingWords = ocrWords.filter(row => row.split("\t")[11]?.toLowerCase() === query.trim().toLowerCase());
+const searchTerms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+const words = ocrWords.map(row => row.split("\t")[11]?.toLowerCase() || "");
+
+const matchingWords = ocrWords.filter((row, index) => {
+  if (searchTerms.length === 0) return false;
+
+  return searchTerms.some((_, position) => {
+    const start = index - position;
+    if (start < 0) return false;
+
+    return searchTerms.every((term, offset) =>
+      words[start + offset]?.includes(term)
+    );
+  });
+});
 console.log("Anzahl passender Suchwörter:", matchingWords.length);
 context.fillStyle = "rgba(255, 235, 0, 0.35)";
-const scaleX = canvas.width / 1224;
-const scaleY = canvas.height / 1584;
+const pageData = ocrRows[0]?.split("\t") || [];
+const ocrWidth = Number(pageData[8]);
+const ocrHeight = Number(pageData[9]);
+
+const scaleX = canvas.width / (ocrWidth || 1191);
+const scaleY = canvas.height / (ocrHeight || 1684);
 matchingWords.forEach(row => {
     const  columns = row.split("\t");
     const left = Number(columns[6]);
@@ -207,12 +226,12 @@ return () => {
 }, [selected?.fileUrl, selected?.mimeType, page, query]);
 
 
-  function chooseTab(name: string) {
-    setActiveTab(name);
-    const first = docs.find(d => d.category === name);
-    if (first) setSelectedId(first.id);
-    setPage(1);
-  }
+ function chooseTab(name: string) {
+  setActiveTab(name);
+  const first = docs.find(d => d.category === name);
+  setSelectedId(first?.id ?? null);
+  setPage(1);
+}
 
   function addNote() {
     if (account?.role === "VIEWER") return;
@@ -397,7 +416,6 @@ function saveTab() {
 <button key={d.id} onClick={() => {
   setSelectedId(d.id);
   setActiveTab(d.category);
-  setQuery("");
   setPage(1);
 }} className={"docRow "+(selected?.id===d.id?"active":"")}>
 

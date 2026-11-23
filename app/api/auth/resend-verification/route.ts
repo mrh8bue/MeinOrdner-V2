@@ -55,10 +55,9 @@ export async function POST(req: Request) {
         expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
       },
     });
-
-   const verificationLink =
-  `https://leitzordner-production.up.railway.app/verify-email?token=${token}`;
-
+const verificationLink =
+  `http://localhost:3000/verify-email?token=${token}`;
+  
     await sendVerificationEmail(user.email, verificationLink);
 
     return NextResponse.json({ ok: true, message });
