@@ -82,7 +82,8 @@ const verificationTokenHash = createHash("sha256")
   },
 });
 
-const verificationLink = `http://localhost:3000/verify-email?token=${verificationToken}`;
+const appUrl = process.env.APP_URL || "http://localhost:3000";
+const verificationLink = `${appUrl}/verify-email?token=${verificationToken}`;
   await sendVerificationEmail(u.email, verificationLink);
   return NextResponse.json({
   ok: true,

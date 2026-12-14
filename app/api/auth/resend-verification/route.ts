@@ -56,7 +56,7 @@ export async function POST(req: Request) {
       },
     });
 const verificationLink =
-  `http://localhost:3000/verify-email?token=${token}`;
+ `${process.env.APP_URL || "http://localhost:3000"}/verify-email?token=${token}`;
   
     await sendVerificationEmail(user.email, verificationLink);
 
