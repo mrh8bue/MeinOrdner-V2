@@ -23,6 +23,7 @@ model Household {
   name        String
   members     HouseholdMember[]
   documents   Document[]
+  registers   Register[]
   invites     Invite[]
   permissions RegisterPermission[]
   auditLogs   AuditLog[]
@@ -109,4 +110,17 @@ model LoginAttempt {
 
   @@index([email, createdAt])
   @@index([ipAddress, createdAt])
+}
+model Register {
+  id          Int       @id @default(autoincrement())
+  name        String
+  icon        String
+  accent      String
+  position    Int
+  householdId Int
+  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+
+  @@unique([householdId, name])
+  @@index([householdId])
 }

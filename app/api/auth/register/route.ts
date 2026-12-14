@@ -48,7 +48,18 @@ const u = await prisma.user.create({
 
 const h = await prisma.household.create({
   data: {
-    name: b.householdName || `${b.name}s Haushalt`
+    name: b.householdName || `${b.name}s Haushalt`,
+    registers: {
+      create: [
+        { name: "Wohnen", icon: "Home", accent: "#d26b50", position: 0 },
+        { name: "Versicherungen", icon: "ShieldCheck", accent: "#cfaa38", position: 1 },
+        { name: "Gesundheit", icon: "HeartPulse", accent: "#6e9d87", position: 2 },
+        { name: "Fahrzeuge", icon: "Car", accent: "#6687a6", position: 3 },
+        { name: "Rechnungen", icon: "ReceiptText", accent: "#8c72a3", position: 4 },
+        { name: "Verträge", icon: "FileCheck2", accent: "#b77762", position: 5 },
+        { name: "Steuern", icon: "Landmark", accent: "#6d8d78", position: 6 }
+      ]
+    }
   }
 });
 

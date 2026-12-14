@@ -26,29 +26,51 @@ type Doc = {
   mimeType?: string;
 };
 
-const initialTabs = [
-  { name: "Wohnen", icon: Home, accent: "#d26b50" },
-  { name: "Versicherungen", icon: ShieldCheck, accent: "#cfaa38" },
-  { name: "Gesundheit", icon: HeartPulse, accent: "#6e9d87" },
-  { name: "Fahrzeuge", icon: Car, accent: "#6687a6" },
-  { name: "Rechnungen", icon: ReceiptText, accent: "#8c72a3" },
-  { name: "Verträge", icon: FileCheck2, accent: "#b77762" },
-  { name: "Steuern", icon: Landmark, accent: "#6d8d78" },
-];
 
+
+
+const tabIcons = {
+  Home,
+  ShieldCheck,
+  HeartPulse,
+  Car,
+  ReceiptText,
+  FileCheck2,
+  Landmark,
+  FileText,
+};
+type SavedRegister = {
+  id: number;
+  name: string;
+  icon: string;
+  accent: string;
+  position: number;
+};
+function mapSavedRegister(register: SavedRegister) {
+  return {
+    id: register.id,
+    name: register.name,
+    icon: tabIcons[register.icon as keyof typeof tabIcons] ?? FileText,
+    accent: register.accent,
+    position: register.position,
+  };
+}
 const initialDocs: Doc[] = [];
 
 export default function HomePage() {
-  const [tabs, setTabs] = useState(initialTabs);
+const [tabs, setTabs] = useState<
+  ReturnType<typeof mapSavedRegister>[]
+>([]);
   const [activeTab, setActiveTab] = useState("Versicherungen");
   const [docs, setDocs] = useState<Doc[]>(initialDocs);
   const [loaded, setLoaded] = useState(false);
   const [account, setAccount] = useState<any>(null);
+  const canManageRegisters = ["OWNER", "ADMIN"].includes(account?.role);
   const [members, setMembers] = useState<any[]>([]);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState("EDITOR");
   const [inviteUrl, setInviteUrl] = useState("");
-  const [selectedId, setSelectedId] = useState(0);
+ const [selectedId, setSelectedId] = useState<number | null>(0);
   const [query, setQuery] = useState("");
   const [uploadOpen, setUploadOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
@@ -70,17 +92,44 @@ export default function HomePage() {
   const cameraRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    fetch("/api/me").then(r=>r.ok?r.json():null).then(setAccount);
-    fetch("/api/members").then(r=>r.ok?r.json():[]).then(setMembers);
-    fetch("/api/documents").then(r=>r.json()).then((saved:Doc[])=>{
-      if(saved.length) {
-        setDocs(saved);
-        setSelectedId(saved[0].id);
-        setActiveTab(saved[0].category);
-      }
-      setLoaded(true);
-    }).catch(()=>setLoaded(true));
-  }, []);
+  fetch("/api/me")
+    .then(r => r.ok ? r.json() : null)
+    .then(setAccount);
+
+  fetch("/api/members")
+    .then(r => r.ok ? r.json() : [])
+    .then(setMembers);
+
+  Promise.all([
+    fetch("/api/registers").then(r => {
+      if (!r.ok) throw new Error("Register konnten nicht geladen werden.");
+      return r.json() as Promise<SavedRegister[]>;
+    }),
+    fetch("/api/documents").then(r => {
+      if (!r.ok) throw new Error("Dokumente konnten nicht geladen werden.");
+      return r.json() as Promise<Doc[]>;
+    }),
+  ])
+    .then(([registers, saved]) => {
+      setTabs(registers.map(mapSavedRegister));
+      setDocs(saved);
+
+      const firstDoc = saved.find(d =>
+        registers.some(r => r.name === d.category)
+      );
+
+      setSelectedId(firstDoc?.id ?? null);
+      setActiveTab(firstDoc?.category ?? registers[0]?.name ?? "");
+    })
+    .catch(error => {
+      setTabs([]);
+      setDocs([]);
+      setSelectedId(null);
+      setActiveTab("");
+      console.error(error);
+    })
+    .finally(() => setLoaded(true));
+}, []);
   // Automatische Abmeldung nach 30 Minuten Inaktivität
   useEffect(() => {
     const TIMEOUT = 30 * 60 * 1000;
@@ -275,46 +324,178 @@ setDocs(v => v.map(d => d.id === selected.id ? updated : d));
 setEditOpen(false);
 alert("✓ Dokument erfolgreich gespeichert!");
   }
+async function saveTab() {
+  if (!["OWNER", "ADMIN"].includes(account?.role)) return;
 
-function saveTab() {
-    if (account?.role === "VIEWER") return;
-    const clean = tabName.trim();
-    if (!clean) return;
-    const old = activeTab;
-    setTabs(v => v.map(t => t.name === old ? {...t, name: clean, accent: tabColor} : t));
-    setDocs(v => v.map(d => d.category === old ? {...d, category: clean} : d));
-    setActiveTab(clean);
-    setTabOpen(false);
+  const clean = tabName.trim();
+  if (!clean) return;
+
+  const old = activeTab;
+  const tab = tabs.find(t => t.name === old);
+
+  if (!tab?.id) {
+    alert("Register wurde nicht gefunden.");
+    return;
   }
 
-  function addTab() {
-    const name = `Register ${tabs.length + 1}`;
-    setTabs(v => [...v, {name, icon: FileText, accent:"#8b8f83"}]);
-    setActiveTab(name);
-    setTabName(name);
-    setTabColor("#8b8f83");
-    setTabOpen(true);
-  }
-
- function moveTab(dir:number) {
-    if (account?.role === "VIEWER") return;
-    setTabs(v => {
-      const a=[...v], i=a.findIndex(t=>t.name===activeTab), j=i+dir;
-      if(i<0||j<0||j>=a.length) return v;
-      [a[i],a[j]]=[a[j],a[i]];
-      return a;
+  try {
+    const response = await fetch(`/api/registers/${tab.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: clean,
+        accent: tabColor,
+      }),
     });
+
+    if (!response.ok) {
+      const error = await response.json();
+      alert(error.error || "Register konnte nicht geändert werden.");
+      return;
+    }
+
+    const saved: SavedRegister = await response.json();
+
+    setTabs(v => v.map(t =>
+      t.id === saved.id ? mapSavedRegister(saved) : t
+    ));
+
+    setDocs(v => v.map(d =>
+      d.category === old ? {...d, category: saved.name} : d
+    ));
+
+    setActiveTab(saved.name);
+    setTabOpen(false);
+
+    const membersResponse = await fetch("/api/members");
+    if (membersResponse.ok) {
+      setMembers(await membersResponse.json());
+    }
+  } catch {
+    alert("Registeränderung oder Aktualisierung fehlgeschlagen.");
+  }
+}
+
+async function addTab() {
+  if (!["OWNER", "ADMIN"].includes(account?.role)) return;
+
+  let number = tabs.length + 1;
+  while (tabs.some(t => t.name === `Register ${number}`)) {
+    number++;
   }
 
-  function deleteTab() {
-    if (tabs.length <= 1) return;
-    const idx=tabs.findIndex(t=>t.name===activeTab);
-    const next=tabs[idx===0?1:idx-1]?.name;
-    setDocs(v=>v.filter(d=>d.category!==activeTab));
-    setTabs(v=>v.filter(t=>t.name!==activeTab));
-    setActiveTab(next);
-    setTabOpen(false);
+  const name = `Register ${number}`;
+
+  try {
+    const response = await fetch("/api/registers", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+
+    if (!response.ok) {
+      const error = await response.json();
+      alert(error.error || "Register konnte nicht erstellt werden.");
+      return;
+    }
+
+    const saved: SavedRegister = await response.json();
+    const tab = mapSavedRegister(saved);
+
+    setTabs(v => [...v, tab]);
+    setActiveTab(tab.name);
+    setTabName(tab.name);
+    setTabColor(tab.accent);
+    setTabOpen(true);
+  } catch {
+    alert("Register konnte nicht gespeichert werden.");
   }
+}
+
+ async function moveTab(dir: number) {
+  if (!["OWNER", "ADMIN"].includes(account?.role)) return;
+
+  const a = [...tabs];
+  const i = a.findIndex(t => t.name === activeTab);
+  const j = i + dir;
+
+  if (i < 0 || j < 0 || j >= a.length) return;
+
+  [a[i], a[j]] = [a[j], a[i]];
+
+  if (a.some(t => !t.id)) {
+    alert("Register-ID fehlt.");
+    return;
+  }
+
+  try {
+    const response = await fetch("/api/registers/reorder", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ids: a.map(t => t.id),
+      }),
+    });
+
+    if (!response.ok) {
+      const error = await response.json();
+      alert(error.error || "Reihenfolge konnte nicht gespeichert werden.");
+      return;
+    }
+
+    setTabs(a.map((t, position) => ({
+      ...t,
+      position,
+    })));
+  } catch {
+    alert("Registerreihenfolge konnte nicht gespeichert werden.");
+  }
+}
+async function deleteTab() {
+  if (!["OWNER", "ADMIN"].includes(account?.role)) return;
+
+  if (tabs.length <= 1) return;
+
+  const idx = tabs.findIndex(t => t.name === activeTab);
+  const tab = tabs[idx];
+
+  if (!tab?.id) return;
+
+  if (docs.some(d => d.category === tab.name)) {
+    alert("Dieses Register enthält noch Dokumente und kann nicht gelöscht werden.");
+    return;
+  }
+
+  if (!confirm(`Register "${tab.name}" wirklich löschen?`)) {
+    return;
+  }
+
+  try {
+    const response = await fetch(`/api/registers/${tab.id}`, {
+      method: "DELETE",
+    });
+
+    if (!response.ok) {
+      const error = await response.json();
+      alert(error.error || "Register konnte nicht gelöscht werden.");
+      return;
+    }
+
+    const next = tabs[idx === 0 ? 1 : idx - 1]?.name ?? "";
+
+    setTabs(v => v.filter(t => t.id !== tab.id));
+    setActiveTab(next);
+    setSelectedId(null);
+    setTabOpen(false);
+
+    const membersResponse = await fetch("/api/members");
+    if (membersResponse.ok) {
+      setMembers(await membersResponse.json());
+    }
+  } catch {
+    alert("Registerlöschung oder Aktualisierung fehlgeschlagen.");
+  }
+}
 
   function addBlock(type:"heading"|"text"|"checklist"|"table") {
     setFreeBlocks(v=>[...v,{id:Date.now(),type,content:type==="table"?"Spalte 1 | Spalte 2\\nWert A | Wert B":""}]);
@@ -404,11 +585,19 @@ function saveTab() {
     <Plus size={17}/> Neues Blatt
   </button>
 )}
-          <div className="railLabel rowLabel"><span>IN DIESEM REGISTER:</span>{account?.role !== "VIEWER" && (
-  <button onClick={()=>{const t=tabs.find(x=>x.name===activeTab);setTabName(activeTab);setTabColor(t?.accent||"#6687a6");setTabOpen(true)}}>
-    <Pencil size={14} />Register bearbeiten
-  </button>
-)}</div>
+     <div className="railLabel rowLabel">
+  <span>IN DIESEM REGISTER:</span>
+  {canManageRegisters && (
+    <button onClick={() => {
+      const t = tabs.find(x => x.name === activeTab);
+      setTabName(activeTab);
+      setTabColor(t?.accent || "#6687a6");
+      setTabOpen(true);
+    }}>
+      <Pencil size={14} />Register bearbeiten
+    </button>
+  )}
+</div>
           <div className="docList">
             {visible.length === 0 && <div className="empty">Noch keine Dokumente.</div>}
             {visible.map(d => (
@@ -515,7 +704,12 @@ function saveTab() {
                   <Icon size={17}/><span>{name}</span>
                 </button>
               ))}
-              <button className="addTab" onClick={addTab}><Plus size={17}/><span>Register</span></button>
+            {canManageRegisters && (
+            <button className="addTab" onClick={addTab}>
+            <Plus size={17}/>
+            <span>Register</span>
+            </button>
+            )}
             </nav>
           </div>
         </section>
@@ -546,12 +740,31 @@ function saveTab() {
         <input className="colorField" type="color" value={tabColor} onChange={e=>setTabColor(e.target.value)}/>
         {account?.role !== "VIEWER" && (
   <div className="tabActions">
-    <button className="secondary" onClick={()=>moveTab(-1)}>← Nach oben</button>
-    <button className="secondary" onClick={()=>moveTab(1)}>Nach unten →</button>
+   {canManageRegisters && (
+  <>
+    <button className="secondary" onClick={()=>moveTab(-1)}>
+      ← Nach oben
+    </button>
+    <button className="secondary" onClick={()=>moveTab(1)}>
+      Nach unten →
+    </button>
+  </>
+)}
   </div>
 )}
-        <button className="primary wide" onClick={saveTab}><Check size={17}/> Register speichern</button>
-        <button className="danger wide" onClick={deleteTab}>Register samt MVP-Inhalt löschen</button>
+     {canManageRegisters && (
+  <button className="primary wide" onClick={saveTab}>
+    <Check size={17}/> Register speichern
+  </button>
+)}
+   {canManageRegisters && (
+  <button
+    className="danger wide"
+    onClick={deleteTab}
+  >
+    Register löschen
+  </button>
+)}
       </Modal>}
 
       {uploadOpen && <Modal title="Dokument einheften" onClose={()=>setUploadOpen(false)}>

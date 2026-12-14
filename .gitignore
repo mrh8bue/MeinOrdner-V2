@@ -18,3 +18,8 @@ app/globals_25102026.css
 tsconfig.tsbuildinfo
 deu.traineddata
 public/pdf.worker.min.mjs
+# Vertrauliche Umgebungsvariablen
+.env
+.env.*
+.env*
+!.env.example
